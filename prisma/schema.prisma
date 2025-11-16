@@ -1,0 +1,69 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Статус заказа (БЕЗ PENDING_PAYMENT, т.к. Заказчик платит по подписке)
+enum OrderStatus {
+  ACTIVE      // Активен, виден всем водителям
+  IN_PROGRESS // Водитель выбран, заказ в процессе (скрыт из ленты)
+  COMPLETED   // Заказ успешно завершен
+  ARCHIVED    // В архиве (истек, отменен и т.д.)
+
+  @@map("order_status")
+}
+
+enum OrderCarClass {
+  ECONOMY      // Эконом
+  COMFORT      // Комфорт
+  COMFORT_PLUS // Комфорт+
+  BUSINESS     // Бизнес
+  PREMIUM      // Премиум
+  ELITE        // Элитный
+  MINIVAN      // Минивэн
+
+  @@map("order_car_class")
+}
+
+// Заказы
+model Order {
+  id String @id @default(uuid()) @db.Uuid() // PK, Уникальный ID заказа
+
+  customerId     String  @map("customer_id") @db.Uuid() // Кто создал заказ (role=CUSTOMER)
+  selectedDriverId String? @map("selected_driver_id") @db.Uuid() // Кого выбрали (role=DRIVER), null если никто не выбран
+
+  status OrderStatus @default(ACTIVE) // Текущий статус заказа (ACTIVE, IN_PROGRESS...)
+
+  // Маршрут
+  pickupAddress    String  @map("pickup_address") @db.VarChar(255) // Текстовый адрес подачи
+  pickupLat        Decimal @map("pickup_lat") @db.Decimal(10, 8) // Широта подачи
+  pickupLon        Decimal @map("pickup_lon") @db.Decimal(11, 8) // Долгота подачи
+  destinationAddress String  @map("destination_address") @db.VarChar(255) // Текстовый адрес назначения
+  destinationLat   Decimal @map("destination_lat") @db.Decimal(10, 8) // Широта назначения
+  destinationLon   Decimal @map("destination_lon") @db.Decimal(11, 8) // Долгота назначения
+
+  pickupTime DateTime @map("pickup_time") // Дата и время, когда нужно подать машину
+  priceCents Int      @map("price_cents") // Цена, предложенная заказчиком (в копейках/центах)
+
+  // Требования
+  carClass         OrderCarClass @map("car_class") // Требуемый класс авто (ECONOMY, COMFORT...)
+  carDetailsNote   String?       @map("car_details_note") @db.Text // Текстовое поле для пожеланий (e.g., "Только черный S-Class")
+  requiresMeetSign  Boolean       @default(false) @map("requires_meet_sign") // True, если нужна встреча с табличкой
+  requiresChildSeat Boolean       @default(false) @map("requires_child_seat") // True, если нужно детское кресло
+  allowsAnimals     Boolean       @default(false) @map("allows_animals") // True, если разрешена перевозка животных
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([customerId])
+  @@index([selectedDriverId])
+  @@index([status])
+  @@map("orders")
+}
